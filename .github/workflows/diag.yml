@@ -24,6 +24,7 @@ jobs:
           pip install --quiet cryptography
           true
           python readiness.py
+          python diag/validate.py || true
           python diag/fuel_probe.py || true
           python diag/power_probe.py || true
           python diag/event_probe.py || true
