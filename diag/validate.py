@@ -82,3 +82,8 @@ notes = [n for n in notes if n["date"] >= SINCE]
 print("notes:", len(notes), {k: sum(1 for n in notes if n.get("kind") == k) for k in ("too_high", "too_low", "signal", "other")})
 print("notes by band:", {b: sum(1 for n in notes if n.get("score") is not None and readiness.band(n["score"])[0] == b)
                          for b in ("Super", "Normal", "Low", "Very low")})
+
+vl = [d for d in days if d.get("score") is not None and d["score"] < 50]
+print("very-low days:", len(vl), "capped by early warning:", sum(1 for d in vl if d.get("alarm")),
+      "of which breathing:", sum(1 for d in vl if "Breathing" in (d.get("why") or "")),
+      "| base score of capped days >= 60:", sum(1 for d in vl if d.get("alarm") and (d.get("base") or 0) >= 60))
