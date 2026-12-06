@@ -170,6 +170,7 @@ const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css
       const oats = GEN.find(f => f.en === "Rolled oats"); addFood(t, "b", oats, 50);
       let d = fdDay(t); if (d.items.length !== 1 || Math.round(itTot(d.items[0]).k) !== 186 || !d.t || d.t.kcal !== 2900) throw new Error("food not logged with target");
       if (!(lsJSON("rd_sync_dirty", {})["rd_fd:" + t] > 0)) throw new Error("day not queued for sync");
+      if (!localSearch("caco").some(f => f.n === "Cachi") || !localSearch("pesche").some(f => /Pesca/.test(f.n)) || !localSearch("ciambella").length) throw new Error("singular/plural or synonym search");
       if (localSearch("yogurt greco").length < 2 || !localSearch("avena").length && !localSearch("oats").length) throw new Error("local search");
       openQuick("l"); document.getElementById("qa-k").value = "650"; document.getElementById("qa-ok").click();
       if (Math.round(sumTot(fdDay(t).items).k) !== 836) throw new Error("quick add total wrong");

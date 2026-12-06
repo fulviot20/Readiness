@@ -4,7 +4,7 @@
 // minus a deficit that follows the weight trend and is kept small on hard days; protein 1.75 g/kg, fat at the
 // minimum, carbohydrate the rest (ride fuel included). This page only logs what you eat, as fast as possible:
 // your saved meals and recent foods in one tap, a big generic list for unbranded food, Open Food Facts by name or
-// barcode for packaged food, and quick kcal when nothing fits. Swipe an entry left to delete it.
+// barcode for packaged food, the AI for anything else (saved in your foods), and quick kcal when nothing fits. Swipe an entry left to delete it.
 //
 // Storage: one value per day (rd_fd:YYYY-MM-DD: items and the target of that day) and a library (rd_flib: your
 // foods, saved meals, recents), both synced between devices and read by the server for the calendar event.
@@ -31,7 +31,7 @@ function foodGuessMeal(){const n=new Date(),h=n.getHours()+n.getMinutes()/60;ret
 const fnorm=s=>norm(String(s||"")).replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 
 /* ---------- foods from the three sources, in one shape: {key,n,b,k,c,p,f,por:[[label,g]],src,code} */
-const GEN=(typeof GENERIC_FOODS!=="undefined"?GENERIC_FOODS:[]).map(([it,en,k,c,p,f,por])=>({key:"gen:"+it,n:it,en,k,c,p,f,src:"gen",
+const GEN=(typeof GENERIC_FOODS!=="undefined"?GENERIC_FOODS:[]).map(([it,en,k,c,p,f,por,syn])=>({key:"gen:"+it,n:it,en,syn:syn||"",k,c,p,f,src:"gen",
   por:(por||"").split("|").filter(Boolean).map(x=>{const [a,b]=x.split(":");return [a,+b];})}));
 function foodByKey(key){
   if(key.startsWith("gen:")) return GEN.find(f=>f.key===key);
@@ -70,12 +70,16 @@ async function offSearch(q){
   const seen=new Set();list=list.filter(f=>!seen.has(f.key)&&seen.add(f.key)).sort((a,b)=>(b.it-a.it));
   OFF_CACHE.set(q,list);return list;
 }
+// a word matches when it starts with what you typed, also across singular and plural (caco → cachi, pesche → pesca)
+const stem=w=>w.length>=4?w.replace(/[aeiouy]+$/,""):w;
+function wordHit(tok,words){const st=stem(tok);
+  return words.some(w=>w.startsWith(tok)||(st.length>=3&&w.startsWith(st))||(w.length>=4&&stem(w).length>=3&&tok.startsWith(stem(w))&&tok.length-stem(w).length<=3));}
 function localSearch(q){
-  const t=fnorm(q).split(" ").filter(Boolean);if(!t.length) return [];
+  const t=fnorm(q).split(" ").filter(w=>w.length>1&&!["di","del","della","al","alla","con","in","e","la","il","lo"].includes(w));if(!t.length) return [];
   const l=fdLib(),pool=[...l.foods,...l.recent.filter(r=>!r.key.startsWith("gen:")),...GEN],seen=new Set(),out=[];
   for(const f of pool){if(seen.has(f.key)) continue;seen.add(f.key);
-    const h=fnorm([f.n,f.b,f.en].join(" "));if(!t.every(w=>h.includes(w))) continue;
-    const start=h.startsWith(t[0])||fnorm(f.en||"").startsWith(t[0]);
+    const h=fnorm([f.n,f.b,f.en,f.syn].join(" ")),words=h.split(" ");if(!t.every(w=>h.includes(w)||wordHit(w,words))) continue;
+    const start=wordHit(t[0],fnorm(f.n).split(" ").slice(0,1));
     out.push([f,(l.use[f.key]||0)*3+(start?5:0)+(f.src==="my"?4:0)-h.length/40]);}
   return out.sort((a,b)=>b[1]-a[1]).slice(0,25).map(x=>x[0]);
 }
@@ -214,7 +218,7 @@ function openFoodAdd(meal,keepQ){
   const saved=l.meals.filter(s=>s.m===meal).concat(l.meals.filter(s=>s.m!==meal));
   openSheet(`<div class="sh-top"><h2>Add to ${MEAL_NAME[meal].toLowerCase()}</h2>${X}</div>
     <div class="fo-ms scroll-x">${segs}</div>
-    <div class="fo-sr"><input id="fo-q" type="search" placeholder="Search: pasta, yogurt greco, Mulino Bianco…" autocomplete="off" enterkeyhint="search" value="${esc(keepQ||"")}">
+    <div class="fo-sr"><input id="fo-q" type="search" placeholder="Search: caco, piadina, yogurt greco…" autocomplete="off" enterkeyhint="search" value="${esc(keepQ||"")}">
       <button class="btn quiet" id="fo-sc" aria-label="Scan a barcode">${SCAN_IC}</button></div>
     <div class="fo-tools"><button id="fo-qa">Quick kcal</button><button id="fo-nf">New food</button>${ADDED?`<button id="fo-done" class="on">Done · ${ADDED} added</button>`:""}</div>
     <div id="fo-res"></div>`);
@@ -223,14 +227,15 @@ function openFoodAdd(meal,keepQ){
     if(!q){
       box.innerHTML=`${yest.length?`<button class="fo-row fo-yest" id="fo-y"><div><b>Same as yesterday</b><span>${yest.map(i=>esc(i.n)).join(", ").slice(0,90)}</span></div><em>${nf(sumTot(yest).k)}<small> kcal</small></em></button>`:""}
         ${saved.length?`<h3 class="sh-sub">Saved meals</h3>${saved.map(s=>`<div class="fo-row2"><button class="fo-row" data-smadd="${s.id}"><div><b>${esc(s.name)}</b><span>${esc(MEAL_NAME[s.m])} · ${s.items.length} foods</span></div><em>${nf(sumTot(s.items).k)}<small> kcal</small></em></button><button class="fo-x" data-smdel="${s.id}" aria-label="Delete saved meal">×</button></div>`).join("")}`:""}
-        ${l.recent.length?`<h3 class="sh-sub">Recent</h3>${l.recent.slice(0,15).map(foodRow).join("")}`:`<p class="sh-desc">Type a food: generic foods (bread, fruit, the canteen) appear at once, packaged ones from Open Food Facts a moment later. Or scan a barcode.</p>`}`;
+        ${l.recent.length?`<h3 class="sh-sub">Recent</h3>${l.recent.slice(0,15).map(foodRow).join("")}`:`<p class="sh-desc">Type a food: over 300 common foods and dishes appear at once (fruit, bread, the canteen, the bar, the pizzeria). Not there? The AI fills it in. Packaged food: scan the barcode.</p>`}`;
       bindRes();return;}
     const loc=localSearch(q);
-    box.innerHTML=(loc.length?loc.map(foodRow).join(""):"")+`<div id="fo-off">${q.length>=3?`<p class="fo-wait">Searching Open Food Facts…</p>`:""}</div>`;bindRes();
+    const ai=q.length>=3?`<button class="fo-row fo-ai" id="fo-ai"><div><b>${loc.length?"Not the right one?":"Not in the list?"} Ask the AI for “${esc(q)}”</b><span>${aiKey()?"Typical values per 100 g and the usual portions, saved in your foods":"Needs your Gemini key (Settings)"}</span></div><em>✦</em></button>`:"";
+    box.innerHTML=(loc.length?loc.map(foodRow).join(""):"")+ai+`<div id="fo-off">${q.length>=3?`<p class="fo-wait">Looking for packaged products…</p>`:""}</div>`;bindRes();
     if(q.length<3) return;
     clearTimeout(offT);offT=setTimeout(async()=>{
       try{const list=(await offSearch(q)).filter(f=>!loc.some(x=>x.key===f.key));if($("fo-q")?.value.trim()!==q) return;
-        $("fo-off").innerHTML=list.length?`<h3 class="sh-sub">Open Food Facts</h3>${list.map(foodRow).join("")}`:`<p class="fo-wait">Nothing on Open Food Facts for “${esc(q)}”. <button class="lnk" id="fo-nf2">Create it</button></p>`;
+        $("fo-off").innerHTML=list.length?`<h3 class="sh-sub">Packaged products · Open Food Facts</h3>${list.slice(0,12).map(foodRow).join("")}`:"";
       }catch(e){if($("fo-off")) $("fo-off").innerHTML=`<p class="fo-wait">Open Food Facts isn't answering (offline, or too many searches in a minute). Generic and your foods still work.</p>`;}
       bindRes();},offNow?0:800);offNow=false;
   };
@@ -242,7 +247,7 @@ function openFoodAdd(meal,keepQ){
     document.querySelectorAll("#fo-res [data-smdel]").forEach(b=>b.onclick=()=>{const L=fdLib(),s=L.meals.find(x=>x.id===b.dataset.smdel);
       L.meals=L.meals.filter(x=>x.id!==b.dataset.smdel);fdSaveLib(L);openFoodAdd(meal);toast(`${s.name} removed`,"Undo",()=>{const L2=fdLib();L2.meals.push(s);fdSaveLib(L2);});});
     const y=$("fo-y");if(y) y.onclick=()=>{addItems(d,meal,yest);ADDED+=yest.length;buzz(10);toast("Copied from yesterday");render();openFoodAdd(meal);};
-    const n2=$("fo-nf2");if(n2) n2.onclick=()=>openFoodNew(meal,{n:$("fo-q").value.trim()});
+    const ai=$("fo-ai");if(ai) ai.onclick=()=>aiFood($("fo-q").value.trim(),meal,ai);
   };
   $("fo-q").oninput=draw;
   $("fo-q").onkeydown=e=>{if(e.key==="Enter"){offNow=true;draw();$("fo-q").blur();}};
@@ -259,6 +264,26 @@ function foodRow(f){
   FOUND.set(f.key,f);
   const tag=f.src==="gen"?"generic":f.src==="my"?"yours":f.b||"Open Food Facts";
   return `<button class="fo-row" data-fk="${esc(f.key)}"><div><b>${esc(f.n)}</b><span>${esc(tag)} · C ${r0(f.c)} · P ${r0(f.p)} · F ${r0(f.f)} per 100 g</span></div><em>${nf(f.k)}<small> /100 g</small></em></button>`;
+}
+
+/* ---------- the AI fills in a food that isn't in the list (Gemini, your free key) */
+async function aiFood(q,meal,btn){
+  if(!aiKey()) return toast("Add your Gemini key in Settings");
+  btn.disabled=true;btn.querySelector("span").textContent="Asking…";
+  try{
+    const {json:j}=await aiCall([{role:"user",parts:[{text:`An Italian athlete logs food. Give typical nutrition values for: "${q}".
+It may be in Italian, a dish, a regional or home-made food. Use typical values from food composition tables (CREA, USDA), for the food as usually eaten
+(cooked if it is normally eaten cooked, edible part only). Carbohydrate = available carbohydrate (fibre excluded), as on an EU label.
+Reply with JSON only: {"name":"short Italian name, singular, with (cotto)/(crudo) when it matters","kcal":0,"carbs":0,"protein":0,"fat":0,
+"portions":[{"name":"short Italian portion name, e.g. fetta, porzione, frutto","g":0}],"sure":true}
+Values per 100 g. 1-3 realistic portions. "sure": false if the food is ambiguous or unknown.`}]}],25000);
+    const n=+j.kcal;if(!j.name||!(n>=0&&n<=900)) throw new Error("The AI's answer didn't make sense: try other words");
+    const f={key:"my:"+fdId(),n:String(j.name).slice(0,60),b:"AI estimate",k:f1(n),c:f1(j.carbs),p:f1(j.protein),f:f1(j.fat),src:"my",code:"",
+      por:(j.portions||[]).filter(x=>x&&x.name&&+x.g>0&&+x.g<2000).slice(0,3).map(x=>[String(x.name).slice(0,20),Math.round(+x.g)])};
+    const L=fdLib();L.foods.push(f);fdSaveLib(L);
+    if(j.sure===false) toast("Rough guess: check it against a label if you can");
+    openFoodQty(f,meal,null,q);
+  }catch(e){btn.disabled=false;btn.querySelector("span").textContent=e.message;}
 }
 
 /* ---------- quantity */

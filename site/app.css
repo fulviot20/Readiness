@@ -1046,3 +1046,5 @@ button.callink{width:100%;background:none;font:inherit;text-align:left;cursor:po
 .fo-cam i{position:absolute;left:12%;right:12%;top:50%;height:2px;background:var(--s1);box-shadow:0 0 12px var(--s1);opacity:.8}
 .fo-notes{margin:0 0 12px;padding-left:18px;font-size:13.5px;color:var(--muted)}
 .tabbar button{flex-basis:110px}
+.fo-ai{background:rgba(176,124,240,.08);border:1px dashed rgba(176,124,240,.4);border-radius:14px;padding:11px 14px;margin:10px 0}
+.fo-ai em{color:var(--pw)}
