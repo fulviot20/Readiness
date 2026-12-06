@@ -1093,6 +1093,9 @@ def main():
         wts = {w["date"]: w["kg"] for w in data["athlete"]["weights"]}
         wts.update((mail.get("metrics") or {}).get("weight") or {})
         data["nutrition"] = nutrition.build(data, list(wts.items()), dt.datetime.now(TZ))
+        if data["nutrition"]:
+            log = ((mail.get("kv") or {}).get("rd_fd:" + data["today"]) or {}).get("v")
+            data["nutrition"]["eaten"] = nutrition.eaten(log)
     except Exception as e:
         data["nutrition"] = None
         print("nutrition skipped:", type(e).__name__, str(e)[:120])
@@ -1107,7 +1110,9 @@ def main():
     data["journal"] = {"days": {d: o for d, o in (mail.get("journal") or {}).items() if d >= oldest},
                        "tags": mail.get("jtags")}
     data["tests"] = os.environ.get("TESTS_STATE") or None   # "status conclusion sha" of the latest Tests run
-    data["sync"] = mail.get("kv") or {}          # meal plan and settings shared between devices
+    # settings shared between devices, and the last 60 days of the food log (the cache keeps more)
+    food_from = "rd_fd:" + (today - dt.timedelta(days=60)).isoformat()
+    data["sync"] = {k: v for k, v in (mail.get("kv") or {}).items() if not k.startswith("rd_fd:") or k >= food_from}
     # personal Garmin key created on 3 Nov 2026 for one year
     data["garmin_key"] = {"expires": "2027-11-03", "error": bool(cache.get("garmin_auth_error"))}
     try:

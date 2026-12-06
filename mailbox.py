@@ -8,10 +8,17 @@ import base64
 import gzip
 import hashlib
 import json
+import re
 import urllib.request
 
 BASE = "https://ntfy.sh"
-SYNC_KEYS = ("rd_fuel", "rd_remind", "rd_insight", "rd_gear", "rd_fuelg")    # same list as site/js/sync.js (checked by a test)
+SYNC_KEYS = ("rd_fuel", "rd_remind", "rd_insight", "rd_gear", "rd_fuelg", "rd_flib")    # same list as site/js/sync.js (checked by a test)
+SYNC_DAY = re.compile(r"^rd_fd:\d{4}-\d\d-\d\d$")    # the food log, one value per day
+FOOD_DAYS_KEPT = 400
+
+
+def synced(key):
+    return key in SYNC_KEYS or bool(isinstance(key, str) and SYNC_DAY.match(key))
 FOOD_KEYS = ("food", "lib", "fnotes", "goal")      # the food section was removed in November 2026: dropped from the cache
 
 
@@ -19,7 +26,7 @@ def keep_value(mail, obj):
     """One piece of a synced value: {key, ts, i, n, z, s}. When all n pieces of the newest change are in,
     they are joined (and unzipped) into mail['kv'][key] = {ts, v}. Returns True when a value was completed."""
     key, ts, n = obj.get("key"), obj.get("ts"), obj.get("n") or 1
-    if key not in SYNC_KEYS or not isinstance(ts, (int, float)) or not 1 <= n <= 60:
+    if not synced(key) or not isinstance(ts, (int, float)) or not 1 <= n <= 60:
         return False
     kv = mail.setdefault("kv", {})
     if ts < (kv.get(key) or {}).get("ts", 0):
@@ -99,7 +106,8 @@ def collect(cache, pw, decrypt):
         new += 1
     for k in FOOD_KEYS:
         mail.pop(k, None)
-    for k in [k for k in mail.get("kv", {}) if k not in SYNC_KEYS]:
+    days = sorted(k for k in mail.get("kv", {}) if SYNC_DAY.match(k))
+    for k in [k for k in mail.get("kv", {}) if not synced(k)] + days[:-FOOD_DAYS_KEPT]:
         mail["kv"].pop(k)
     cache["mail_seen"] = seen[-600:]
     return new

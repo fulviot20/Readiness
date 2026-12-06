@@ -74,10 +74,11 @@ function goPage(tab,pg){
 function animIn(c){const a=$("app");a.classList.remove("enter","swl","swr");void a.offsetWidth;a.classList.add(c);}
 // Each tab is split into a few short pages, picked from a row of pills that stays at the top while you scroll
 const PAGES={today:[["overview","Score"],["day","Day"]],
-  training:[["week","Week"],["cal","Calendar"],["month","Month"],["fitness","Fitness"]],
+  training:[["week","Week"],["cal","Calendar"],["volume","Volume"],["fitness","Fitness"],["month","Trends"]],
+  food:[["log","Log"]],
   athlete:[["profile","Profile"]]};
 // pages that were folded into another one: old links and saved positions still land in the right place
-const PG_ALIAS={today:{journal:"day"},training:{volume:"month"},athlete:{balance:"profile",weight:"profile",diary:"profile",plan:"profile"}};
+const PG_ALIAS={today:{journal:"day"},training:{gear:"week"},athlete:{balance:"profile",weight:"profile",diary:"profile",plan:"profile"}};
 let SCROLL_TO=null;      // element id to bring into view after the next render (journal, balance)
 let MORE_OPEN=false,BAL_OPEN=false;   // the collapsible "more" blocks keep their state across redraws
 function aliasPage(tab,k){ const a=PG_ALIAS[tab]&&PG_ALIAS[tab][k]; if(!a) return k;
@@ -104,7 +105,7 @@ function tabbar(){
   let bar=$("tabbar");
   if(!bar){bar=document.createElement("nav");bar.id="tabbar";bar.className="tabbar";document.body.appendChild(bar);}
   const cur=curTab();
-  bar.innerHTML=["today","training","athlete"].map(t=>`<button data-tab="${t}" class="${cur===t?"on":""}" aria-current="${cur===t?"page":"false"}">${ic[t]}<span>${t[0].toUpperCase()+t.slice(1)}</span></button>`).join("");
+  bar.innerHTML=["today","training","food","athlete"].map(t=>`<button data-tab="${t}" class="${cur===t?"on":""}" aria-current="${cur===t?"page":"false"}">${ic[t]}<span>${t[0].toUpperCase()+t.slice(1)}</span></button>`).join("");
   bar.querySelectorAll("button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 }
 function render(){
@@ -113,6 +114,7 @@ function render(){
   bootDone(); tabbar(); setTimeout(saveNav,0);
   if(TAB==="training") return renderTraining();
   if(TAB==="athlete") return renderAthlete();
+  if(TAB==="food") return renderFood();
   renderToday();
 }
 function renderToday(){
@@ -393,10 +395,14 @@ const FIND=[
   ["Today","Score doesn't feel right?","nota score sbagliato troppo alto basso",sheetOn("today","overview",()=>openOff())],
   ["Training","This week","settimana allenamenti sedute",()=>goPage("training","week")],
   ["Training","Monthly report and long trends","mese report trend mensile",()=>goPage("training","month")],
-  ["Training","Hours by sport","ore volume sport anno",()=>goPage("training","volume")],
+  ["Training","Volume: intensity, hours by sport, km","ore volume sport anno intensita zone km distanza",()=>goPage("training","volume")],
+  ["Training","Calendar of sessions","calendario sedute",()=>goPage("training","cal")],
   ["Training","Fitness: VO₂max, FTP, easy pace","vo2max ftp passo forma fitness",()=>goPage("training","fitness")],
   ["Training","Fuelling: on the bike and after","fuel carboidrati borraccia bici recupero rifornimento integrare",sheetOn("today","overview",()=>openFuelSettings())],
   ["Athlete","Profile: age, height, fitness age","profilo eta altezza",()=>goPage("athlete")],
+  ["Athlete","Gear: chain, tyres, shoes km","componenti catena gomme scarpe pastiglie dischi bici km usura",()=>{SCROLL_TO="gearsec";goPage("athlete");}],
+  ["Food","Food log: today's meals and macros","cibo diario pasti colazione pranzo cena spuntini macro calorie carboidrati proteine grassi",()=>goPage("food","log")],
+  ["Food","Scan a barcode","codice a barre scansiona barcode",()=>{goPage("food","log");setTimeout(()=>openFoodScan(foodGuessMeal()),60);}],
   ["Athlete","Weight: log and history","peso pesata bilancia",sheetOn("athlete",null,()=>openAth("weight"))],
   ["Athlete","FTP and power to weight","ftp watt w/kg potenza",sheetOn("athlete",null,()=>openAth("ftp"))],
   ["Athlete","Running: LTHR and threshold pace","corsa soglia lthr passo",sheetOn("athlete",null,()=>openAth("lthr"))],

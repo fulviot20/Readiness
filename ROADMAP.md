@@ -53,3 +53,8 @@ Si procede un punto alla volta; quando uno è fatto si spunta.
 ## Target del giorno su Google Calendar (26/11/2026)
 - [x] 33. Piano del mattino come quello su TrainingPeaks, ma da Intervals: evento giornaliero su Google Calendar con kcal, carboidrati (quanti in bici), proteine e grassi; ricalcolato a ogni giro (ogni 10'): segue la seduta reale (più dura o più facile del previsto), la giornata più o meno attiva, le sedute non fatte; tiene conto dell'obiettivo 59–61 kg (al massimo ~1 kg al mese) con il deficit spostato sui giorni facili (nutrition.py, gcal.py)
 - [ ] 34. Calorie segnate da FatSecret nel consuntivo (serve l'account sviluppatore FatSecret)
+
+## Cibo tracciato e app riordinata (06/12/2026)
+- [x] 35. Navigazione: quattro schede (Today · Training · Food · Athlete). Training: Week · Calendar · Volume (intensità, ore, km) · Fitness · Trends; Gear (componenti con km) in Athlete, ben visibile, con avviso "due for a change"; i fitness markers solo in Athlete
+- [x] 36. Food: diario per pasto (colazione, spuntini, pranzo, ride fuel, cena) contro il target del giorno di nutrition.py (kcal e macro, ride fuel incluso); cibi generici italiani (CREA/USDA), Open Food Facts per nome e codice a barre, cibi propri, quick kcal, pasti salvati in un tocco, "come ieri", scorrimento a sinistra per eliminare con annulla; sincronizzato per giorno tra i dispositivi; il consuntivo va nell'evento di Google Calendar
+- [ ] 37. Dispendio reale stimato da cibo registrato + andamento del peso (dopo 3-4 settimane di diario): corregge il target se Garmin sovrastima

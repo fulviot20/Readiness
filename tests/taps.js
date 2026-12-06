@@ -7,7 +7,7 @@ const file=f==="data.enc"||f==="stamp.json"?path.join(ROOT,"tests","out",f):path
 return r.fulfill({body:fs.readFileSync(file),contentType:{".html":"text/html",".js":"text/javascript",".css":"text/css"}[path.extname(file)]||"application/json"});});
 await p.addInitScript(()=>{localStorage.setItem("rd_pass","test");window.__opened=[];window.open=(u)=>{window.__opened.push(u);};});
 await p.goto("https://app.test/");await p.waitForFunction(()=>typeof DATA!=="undefined"&&DATA&&document.querySelector(".gauge"),null,{timeout:15000});await p.waitForTimeout(2500);
-const pages=[["today","overview"],["today","day"],["training","week"],["training","cal"],["training","month"],["training","fitness"],["athlete","profile"]];
+const pages=[["today","overview"],["today","day"],["training","week"],["training","cal"],["training","volume"],["training","month"],["training","fitness"],["food","log"],["athlete","profile"]];
 const out=await p.evaluate(async(pages)=>{
   const res=[];const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const desc=e=>(e.id?"#"+e.id:"")+"."+[...e.classList].join(".")+" "+JSON.stringify((e.textContent||e.getAttribute("aria-label")||"").trim().slice(0,40));

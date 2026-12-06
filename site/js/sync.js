@@ -4,20 +4,23 @@
 // you set for a ride) used to stay on the device where you made them. Each of those is one value with the time it was last changed:
 // a change goes out through the same encrypted mailbox, comes back inside the published data, and the newest copy wins.
 // The plan is too big for one message, so it is compressed and sent in pieces that the server puts back together.
-const SYNC_KEYS=["rd_fuel","rd_remind","rd_insight","rd_gear","rd_fuelg"];
+const SYNC_KEYS=["rd_fuel","rd_remind","rd_insight","rd_gear","rd_fuelg","rd_flib"];
+// the food log travels one day at a time (rd_fd:YYYY-MM-DD), so a new entry sends only that day
+const SYNC_DAY=/^rd_fd:\d{4}-\d\d-\d\d$/;
+const syncKeys=extra=>[...new Set([...SYNC_KEYS,...Object.keys(extra||{}).filter(k=>SYNC_DAY.test(k)),...Object.keys(lsJSON("rd_sync_dirty",{})).filter(k=>SYNC_DAY.test(k))])];
 const SYNC_CHUNK=2200;
 const syncTs=()=>lsJSON("rd_sync_ts",{});
 let syncTimer=null;
-function syncSet(k,v){
+function syncSet(k,v,wait=2500){
   LS.set(k,JSON.stringify(v));
   const now=Date.now(),t=syncTs(),d=lsJSON("rd_sync_dirty",{});
   t[k]=now;d[k]=now;LS.set("rd_sync_ts",JSON.stringify(t));LS.set("rd_sync_dirty",JSON.stringify(d));
-  clearTimeout(syncTimer);syncTimer=setTimeout(syncPush,2500);        // a few quick taps travel as one change
+  clearTimeout(syncTimer);syncTimer=setTimeout(syncPush,wait);        // a few quick taps travel as one change
 }
 // called with fresh data: take what is newer on the server; what exists only here is queued to go out
 function syncPull(){
   const S=DATA.sync||{},t=syncTs(),d=lsJSON("rd_sync_dirty",{});let ch=false;
-  for(const k of SYNC_KEYS){
+  for(const k of syncKeys(S)){
     const s=S[k];
     if(s&&(s.ts||0)>(t[k]||0)){LS.set(k,JSON.stringify(s.v));t[k]=s.ts;delete d[k];ch=true;}        // newer on the server
     else if(s&&s.ts===t[k]){if(d[k]){delete d[k];ch=true;}}                                       // our change has arrived
@@ -36,7 +39,7 @@ async function syncPush(){
   if(syncBusy||!LS.get("rd_pass")) return; syncBusy=true;
   try{
     const dirty=lsJSON("rd_sync_dirty",{});
-    for(const k of SYNC_KEYS){
+    for(const k of syncKeys()){
       const ts=dirty[k]; if(!(ts>0)) continue;
       const raw=LS.get(k)??"null",z=await gzipB64(raw),body=z??raw,n=Math.max(1,Math.ceil(body.length/SYNC_CHUNK));
       for(let i=0;i<n;i++) await sendMail("kv",{key:k,ts,i,n,z:z?1:0,s:body.slice(i*SYNC_CHUNK,(i+1)*SYNC_CHUNK)});
@@ -47,3 +50,4 @@ async function syncPush(){
   syncBusy=false;
 }
 addEventListener("online",syncPush);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&Object.values(lsJSON("rd_sync_dirty",{})).some(t=>t>0)){clearTimeout(syncTimer);syncPush();}});

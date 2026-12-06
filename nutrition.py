@@ -191,6 +191,20 @@ def build(data, weights, now):
     }
 
 
+def eaten(day_log):
+    """Totals of a day of the food log (synced from the app as rd_fd:YYYY-MM-DD): {kcal, carbs, protein, fat, n}."""
+    tot = {"kcal": 0.0, "carbs": 0.0, "protein": 0.0, "fat": 0.0, "n": 0}
+    for it in (day_log or {}).get("items") or []:
+        a = it.get("abs")
+        if a:
+            k, c, p, f = (a.get(x) or 0 for x in "kcpf")
+        else:
+            q = (it.get("q") or 0) / 100
+            k, c, p, f = ((it.get(x) or 0) * q for x in "kcpf")
+        tot["kcal"] += k; tot["carbs"] += c; tot["protein"] += p; tot["fat"] += f; tot["n"] += 1
+    return {k: (round(v) if k != "n" else v) for k, v in tot.items()} if tot["n"] else None
+
+
 KIND_TEXT = {"hard": "hard/long day: deficit kept small", "normal": "normal day", "easy": "easy day: deficit a bit larger"}
 
 
@@ -211,6 +225,11 @@ def event_text(t):
          + f" · goal {g['lo']:.0f}-{g['hi']:.0f} kg") if g.get("kg") else "Weight: log a weigh-in in Readiness",
         f"{'Deficit' if t['deficit'] >= 0 else 'Surplus'} {abs(t['deficit'])} kcal — {g['why']}; {KIND_TEXT[t['kind']]}",
     ]
+    e = t.get("eaten")
+    if e:
+        left = t["kcal"] - e["kcal"]
+        lines += ["", f"Logged so far {e['kcal']:,} kcal · C {e['carbs']} · P {e['protein']} · F {e['fat']} — "
+                      f"{'%s kcal left' % format(left, ',') if left >= 0 else '%s kcal over' % format(-left, ',')}"]
     if t["notes"]:
         lines += [""] + t["notes"]
     lines += ["", f"Updated {t['updated']} · Readiness (recomputed through the day)"]

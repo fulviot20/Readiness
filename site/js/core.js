@@ -91,7 +91,7 @@ const RELOAD=(()=>{try{return performance.getEntriesByType("navigation")[0]?.typ
 const QS=new URLSearchParams(location.search);let GO_PENDING=QS.get("go");
 let NAV0=null;if(RELOAD){try{NAV0=JSON.parse(sessionStorage.getItem("rd_nav")||"null");}catch(e){}}
 // which page of each tab is open (the pill menu under the title)
-let PG={today:"overview",training:"week",athlete:"profile"};
+let PG={today:"overview",training:"week",food:"log",athlete:"profile"};
 function saveNav(){try{sessionStorage.setItem("rd_nav",JSON.stringify({t:TAB,p:PG,d:DATA?.days?.[sel]?.date,y:scrollY}));}catch(e){}}
 addEventListener("pagehide",saveNav);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden") saveNav();});
 const todayISO=()=>new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Rome"});

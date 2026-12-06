@@ -354,12 +354,6 @@ function distanceSection(){
   const ks=[...KM_SPORTS.filter(k=>o[k]||(po&&po[k])),...Object.keys(o).filter(k=>!KM_SPORTS.includes(k)&&o[k]>=1)];
   const max=Math.max(1,...ks.map(k=>o[k]||0)),tot=ks.reduce((s,k)=>s+(o[k]||0),0);
   const ind=o.Cycling?kmInRange(a,b):0,cr=kmCustom();
-  // active gear first (by start date, newest first), retired after
-  const G=gearAll().map((g,i)=>({g,i})).sort((x,y)=>(!!x.g.to-!!y.g.to)||(x.g.to?(y.g.to>x.g.to?1:-1):(y.g.from>x.g.from?1:-1)));
-  const card=({g,i})=>{const km=gearKm(g),lim=g.limit||0,over=lim&&km>=lim;
-      return `<button class="gear-c${g.to?" ret":""}" data-gi="${i}"><div><b>${esc(g.name)}</b><span>${esc(KM_NAME[g.sport]||g.sport)} · ${g.to?`${fmtDay(g.from,{day:"numeric",month:"short",year:"numeric"})} – ${fmtDay(g.to,{day:"numeric",month:"short",year:"numeric"})}`:`since ${fmtDay(g.from,{day:"numeric",month:"short",year:"numeric"})}`}${g.sport==="Cycling"&&g.indoor===false?" · outdoor only":""}</span>
-        ${lim&&!g.to?`<div class="en-bar"><i style="width:${Math.min(100,km/lim*100)}%;background:${over?"var(--amber)":sportCol(g.sport)}"></i></div>`:""}${over&&!g.to?`<span class="gear-w">Due for a change</span>`:""}</div><em>${kmTxt(km)}<small> km${lim&&!g.to?` / ${fmtK(lim)}`:""}</small></em></button>`;};
-  const act=G.filter(x=>!x.g.to),ret=G.filter(x=>x.g.to);
   return `<section class="sec" id="kmsec"><div class="sec-h"><h2>Distance</h2><span>Bike and on foot</span></div>
     <div class="card vol">
       <div class="range">${[["week","Week"],["month","Month"],["year","Year"],["all","All"],["custom","Dates"]].map(([k,n])=>`<button data-km="${k}" class="${kmMode===k?"on":""}">${n}</button>`).join("")}</div>
@@ -369,11 +363,27 @@ function distanceSection(){
         return `<div class="km-r"><i style="background:${sportCol(k)}"></i><span>${esc(KM_NAME[k]||k)}</span><em><u style="width:${v/max*100}%;background:${sportCol(k)}"></u></em><b>${kmTxt(v)}<small> km</small></b>${pv!=null?`<small class="km-p">${kmTxt(pv)} ${esc(prev[2])}</small>`:k==="Cycling"&&ind>=1?`<small class="km-p">${kmTxt(v-ind)} outdoor · ${kmTxt(ind)} indoor</small>`:""}</div>`;}).join("")
         :`<p class="muted-s">No distance in this period.</p>`}
     </div>
-    <div class="sec-h" style="margin-top:18px"><h2>Gear</h2><span>Km since it went on</span></div>
+  </section>`;
+}
+// gear has its own section (Athlete page): parts, bikes and shoes with the km done since they went on
+function gearSection(){
+  if(!DATA.km) return "";
+  // active gear first (by start date, newest first), retired after
+  const G=gearAll().map((g,i)=>({g,i})).sort((x,y)=>(!!x.g.to-!!y.g.to)||(x.g.to?(y.g.to>x.g.to?1:-1):(y.g.from>x.g.from?1:-1)));
+  const card=({g,i})=>{const km=gearKm(g),lim=g.limit||0,over=lim&&km>=lim;
+      return `<button class="gear-c${g.to?" ret":""}" data-gi="${i}"><div><b>${esc(g.name)}</b><span>${esc(KM_NAME[g.sport]||g.sport)} · ${g.to?`${fmtDay(g.from,{day:"numeric",month:"short",year:"numeric"})} – ${fmtDay(g.to,{day:"numeric",month:"short",year:"numeric"})}`:`since ${fmtDay(g.from,{day:"numeric",month:"short",year:"numeric"})}`}${g.sport==="Cycling"&&g.indoor===false?" · outdoor only":""}</span>
+        ${lim&&!g.to?`<div class="en-bar"><i style="width:${Math.min(100,km/lim*100)}%;background:${over?"var(--amber)":sportCol(g.sport)}"></i></div>`:""}${over&&!g.to?`<span class="gear-w">Due for a change</span>`:""}</div><em>${kmTxt(km)}<small> km${lim&&!g.to?` / ${fmtK(lim)}`:""}</small></em></button>`;};
+  const act=G.filter(x=>!x.g.to),ret=G.filter(x=>x.g.to);
+  const due=act.filter(({g})=>g.limit&&gearKm(g)>=g.limit).length;
+  return `<section class="sec" id="gearsec"><div class="sec-h"><h2>Gear</h2><span>${due?`<b style="color:var(--amber)">${due} due for a change</b>`:"Km since it went on"}</span></div>
     <div class="gear-l">${act.map(card).join("")}
       <button class="nudge" id="gear-add"><b>+ Add a part, a bike or shoes</b><span>Chain, tyres, brake pads or discs from the day you fitted them: see how many km they've done</span></button>
       ${ret.length?`<details class="gear-old"><summary>Replaced and retired (${ret.length})</summary>${ret.map(card).join("")}</details>`:""}</div>
   </section>`;
+}
+function bindGear(){
+  document.querySelectorAll("#gearsec [data-gi]").forEach(b=>b.onclick=()=>openGear(+b.dataset.gi));
+  const a=$("gear-add");if(a) a.onclick=()=>openGear(null);
 }
 function openGear(i,preset){
   const G=gearAll(),g=i!=null?G[i]:{name:"",sport:"Cycling",from:todayISO(),...(preset||{})};
@@ -408,8 +418,6 @@ function openGear(i,preset){
 }
 function bindDistance(){
   document.querySelectorAll("#kmsec [data-km]").forEach(b=>b.onclick=()=>{kmMode=b.dataset.km;LS.set("rd_kmv",kmMode);buzz(4);$("kmsec").outerHTML=distanceSection();bindDistance();});
-  document.querySelectorAll("#kmsec [data-gi]").forEach(b=>b.onclick=()=>openGear(+b.dataset.gi));
-  const a=$("gear-add");if(a) a.onclick=()=>openGear(null);
   const f=$("km-f"),t=$("km-t");
   if(f&&t){const ch=()=>{let a=f.value,b=t.value;if(!a||!b) return;if(a>b) [a,b]=[b,a];LS.set("rd_kmr",JSON.stringify({from:a,to:b}));
       $("kmsec").outerHTML=distanceSection();bindDistance();};f.onchange=ch;t.onchange=ch;}
@@ -462,8 +470,9 @@ function renderTraining(){
   ${pageBar("training")}
   ${PG.training==="week"?(()=>{const t=(DATA.days||[]).find(d=>d.date===todayISO());return t?sessions(t):"";})()+weekReviewSection()+streakCard()+weekSection():""}
   ${PG.training==="cal"?calendarPage():""}
-  ${PG.training==="month"?monthPage()+intensitySection()+volumeSection()+distanceSection():""}
-  ${PG.training==="fitness"?powerSection()+bestSection()+durabilitySection()+markersSection()+fitnessSection():""}
+  ${PG.training==="volume"?intensitySection()+volumeSection()+distanceSection():""}
+  ${PG.training==="month"?monthPage():""}
+  ${PG.training==="fitness"?fitnessSection()+powerSection()+bestSection()+durabilitySection():""}
   <p class="foot">Updated ${esc(new Date(DATA.generated_at).toLocaleString("en-GB",{weekday:"long",hour:"2-digit",minute:"2-digit"}))}</p>`;
   $("gear").onclick=openSettings; bindSessions(); bindVolume(); bindDistance(); bindFitness(); bindMonthPage(); bindIntensity(); bindCalendar(); bindBest();
   document.querySelectorAll(".mk[data-mk]").forEach(b=>b.onclick=()=>openMarker(b.dataset.mk));

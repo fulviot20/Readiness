@@ -182,7 +182,7 @@ function athHero(){
     ${scale}
     <div class="ah-facts">${P.height?`<span>Height <b>${P.height} cm</b></span>`:""}${w?`<span>Weight <b>${w.v.toFixed(1)} kg</b></span>`:""}${bmi?`<span>BMI <b>${bmi.toFixed(1)}</b></span>`:""}<span>${P.sex==="m"?"Male":"Female"}</span></div></div>`;
 }
-// Athlete is one page: profile, body, cycling and running markers (the food section was removed in November 2026)
+// Athlete is one page: profile, gear, body, cycling and running markers (food has its own tab since December 2026)
 let ATH_SUB="profile";
 function renderAthlete(){
   PG.athlete="profile";ATH_SUB="profile";
@@ -192,15 +192,18 @@ function renderAthlete(){
   $("app").innerHTML=`
   <div class="top"><div class="ttl">Athlete</div><span class="tb">${ASK}<button class="gear" id="gear" aria-label="Settings">${GEAR}</button></span></div>
   ${athHero()}
+  ${gearSection()}
   <section class="sec"><div class="sec-h"><h2>Body</h2><span>Tap for history</span></div>
     <div class="amks">${amkCard("weight")}${amkCard("vo2max","Estimated from your sessions")}</div></section>
   <section class="sec"><div class="sec-h"><h2>Cycling</h2><span>Tap for history</span></div>
     <div class="amks">${amkCard("ftp",wk?`${wk.v.toFixed(2)} W/kg`:"")}${amkCard("wkg")}</div></section>
   <section class="sec"><div class="sec-h"><h2>Running</h2><span>Tap for history</span></div>
     <div class="amks">${amkCard("lthr",lsub)}${amkCard("thr_pace",L?`at ${Math.round(L.v)} bpm`:"")}${amkCard("easy_pace",DATA.fitness?.easy_hr?`at ${DATA.fitness.easy_hr} bpm`:"")}</div></section>
+  ${markersSection()}
   <p class="foot">Age and fitness age update by themselves. Log your weight every 3–4 days, same conditions: it sets your W/kg and the fuel per kilo.</p>`;
   $("gear").onclick=openSettings;
-  $("ath-edit").onclick=openProfile;
+  $("ath-edit").onclick=openProfile; bindGear();
+  document.querySelectorAll(".mk[data-mk]").forEach(b=>b.onclick=()=>openMarker(b.dataset.mk));
   const f=$("ath-fit"); if(f) f.onclick=()=>openAth("fitage");
   document.querySelectorAll(".amk[data-am]").forEach(b=>b.onclick=()=>openAth(b.dataset.am));
   document.querySelectorAll(".amk[disabled]").forEach(b=>{if(b.textContent.includes("Tap to log")){b.disabled=false;b.onclick=()=>openAth("weight");}});

@@ -81,14 +81,15 @@ const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css
     // distance by sport (hike apart from run) and a gear counter from a start date
     ["distance-gear", () => { const t = todayISO(); localStorage.removeItem("rd_gear");
       if (!DATA.km || !Object.keys(DATA.km).length) throw new Error("no km in data");
-      DATA.km[t] = {...(DATA.km[t] || {}), Hiking: 12.4}; kmMode = "week"; TAB = "training"; PG.training = "month"; render();
+      DATA.km[t] = {...(DATA.km[t] || {}), Hiking: 12.4}; kmMode = "week"; TAB = "training"; PG.training = "volume"; render();
       const rows = [...document.querySelectorAll("#kmsec .km-r span")].map(e => e.textContent);
       if (!rows.includes("Hike")) throw new Error("hike not shown apart: " + rows);
+      setTab("athlete"); if (!document.getElementById("gearsec")) throw new Error("gear should be on Athlete");
       document.getElementById("gear-add").click(); document.getElementById("g-n").value = "Test shoes"; document.getElementById("g-s").value = "Running";
       const from = isoAdd(t, -30); document.getElementById("g-f").value = from; document.getElementById("g-ok").click();
       const want = Object.entries(DATA.km).filter(([d]) => d >= from).reduce((a, [, v]) => a + (v.Running || 0), 0);
       const g = gearAll()[0]; if (!g || Math.abs(gearKm(g) - want) > .01 || want <= 0) throw new Error("gear km wrong");
-      if (!document.querySelector("#kmsec .gear-c")) throw new Error("gear card missing");
+      if (!document.querySelector("#gearsec .gear-c")) throw new Error("gear card missing");
       localStorage.removeItem("rd_gear"); delete DATA.km[t].Hiking; }],
     // today's planned session: Intervals' numbers in Readiness, no trip to Intervals
     ["planned-session", () => { const td = DATA.days.find(x => x.date === todayISO()), keep = [td.workouts, (td.plan || []).map(q => q.done)];
@@ -105,19 +106,19 @@ const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css
       if (fuelCfg().max !== 90) throw new Error("older server value overwrote the local one"); }],
     ["reminders", () => { localStorage.setItem("rd_push", "1"); remindRow(); remindNudge(); GO_PENDING = "journal"; applyGo();
       if (PG.today !== "day" || !document.getElementById("journal")) throw new Error("notification link did not open the journal"); PG.today = "overview"; }],
-    // slimmer navigation: two pages on Today, three on Training and Athlete; the old page names still land somewhere sensible
+    // navigation: two pages on Today, five on Training, Food and Athlete single pages; the old page names still land somewhere sensible
     ["slim", () => { setTab("today"); PG.today = "overview"; render();
       if (document.querySelectorAll(".pbar [data-pg]").length !== 2) throw new Error("Today should have two pages");
       if (!document.querySelector("#app > .sec .signals") || !document.querySelector("#app .checkin")) throw new Error("signals and check-in should be visible on Score");
       if (document.querySelector("details#more")) throw new Error("nothing should be hidden in a More block");
       setPage("today", "journal"); if (PG.today !== "day" || !document.getElementById("journal")) throw new Error("journal not on the Day page");
-      setTab("training"); if (document.querySelectorAll(".pbar [data-pg]").length !== 4) throw new Error("Training should have four pages");
-      setPage("training", "volume"); if (PG.training !== "month") throw new Error("Hours should live on the Month page");
+      setTab("training"); if (document.querySelectorAll(".pbar [data-pg]").length !== 5) throw new Error("Training should have five pages");
+      setPage("training", "volume"); if (!document.getElementById("volsec") || !document.getElementById("kmsec")) throw new Error("Hours and distance should live on the Volume page");
       setTab("athlete"); if (document.querySelectorAll(".pbar [data-pg]").length !== 0) throw new Error("Athlete is a single page");
       setPage("athlete", "balance"); if (PG.athlete !== "profile") throw new Error("old balance link should open Profile");
       setTab("today"); }],
     // four tabs, and the search sheet reaches every destination without an error
-    ["tabs", () => { if (document.querySelectorAll(".tabbar button").length !== 3) throw new Error("the bar should have three tabs");
+    ["tabs", () => { if (document.querySelectorAll(".tabbar button").length !== 4) throw new Error("the bar should have four tabs");
       setTab("athlete"); setPage("athlete", "diary"); if (!document.querySelector('.tabbar [data-tab="athlete"].on') || PG.athlete !== "profile") throw new Error("an old food link should land on Athlete"); }],
     ["find", () => { openFind(); const q = document.getElementById("fd-q"); q.value = "peso"; q.oninput();
       if (!document.querySelectorAll("#fd-l [data-fd]").length) throw new Error("search in Italian found nothing");
@@ -151,15 +152,36 @@ const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css
         if (!document.querySelector("#sheet.open .pw-sheet")) throw new Error("planned session detail did not open from the calendar"); closeSheet(); }
       document.getElementById("cal-p").click(); if (!document.querySelector(".cal-g")) throw new Error("previous month broken"); }],
     // distance between two dates, gear replaced on a day keeps the old part in the history
-    ["distance-gear", () => { setPage("training", "month"); localStorage.setItem("rd_kmr", JSON.stringify({from: isoAdd(todayISO(), -20), to: todayISO()}));
+    ["distance-gear", () => { setPage("training", "volume"); localStorage.setItem("rd_kmr", JSON.stringify({from: isoAdd(todayISO(), -20), to: todayISO()}));
       kmMode = "custom"; render(); if (!document.getElementById("km-f")) throw new Error("no date range");
       const t = window.toast; window.toast = () => {};
       openGear(null, {name: "Chain", sport: "Cycling", limit: 3000, from: isoAdd(todayISO(), -40)}); document.getElementById("g-i").checked = false; document.getElementById("g-ok").click();
       const i = gearAll().findIndex(g => g.name === "Chain"); if (i < 0 || gearAll()[i].indoor !== false) throw new Error("chain not saved");
       openGear(i); document.getElementById("g-rd").value = isoAdd(todayISO(), -10); document.getElementById("g-rp").click();
       const G = gearAll().filter(g => g.name === "Chain"); if (G.length !== 2 || !G.some(g => g.to) || !G.some(g => !g.to && g.base === 0)) throw new Error("replace did not split the chain");
-      if (!document.querySelector(".gear-old")) throw new Error("old chain not in the history");
-      localStorage.removeItem("rd_gear"); window.toast = t; kmMode = "month"; }],
+      setTab("athlete"); if (!document.querySelector(".gear-old")) throw new Error("old chain not in the history");
+      localStorage.removeItem("rd_gear"); window.toast = t; kmMode = "month"; setTab("training"); }],
+    // food log: target from the server, generic food in grams, quick kcal, saved meal, delete with undo, synced per day
+    ["food", () => { const t = todayISO(), keepN = DATA.nutrition, keepT = window.toast; window.toast = () => {};
+      localStorage.removeItem("rd_fd:" + t); localStorage.removeItem("rd_flib");
+      DATA.nutrition = {date: t, kcal: 2900, carbs: 450, protein: 110, fat: 60, bike_carbs: 120, food_carbs: 330, carbs_gkg: 7.2, burn: 3150, deficit: 250, kind: "normal",
+        parts: {basal: 1600, active_so_far: 600, rest_of_day: 300, planned: 650}, goal: {lo: 59, hi: 61, kg: 62.8, rate: -0.1, why: "above the goal band"}, notes: [], updated: "10:00"};
+      setTab("food"); if (!document.querySelector(".fo-head")) throw new Error("no food header");
+      const oats = GEN.find(f => f.en === "Rolled oats"); addFood(t, "b", oats, 50);
+      let d = fdDay(t); if (d.items.length !== 1 || Math.round(itTot(d.items[0]).k) !== 186 || !d.t || d.t.kcal !== 2900) throw new Error("food not logged with target");
+      if (!(lsJSON("rd_sync_dirty", {})["rd_fd:" + t] > 0)) throw new Error("day not queued for sync");
+      if (localSearch("yogurt greco").length < 2 || !localSearch("avena").length && !localSearch("oats").length) throw new Error("local search");
+      openQuick("l"); document.getElementById("qa-k").value = "650"; document.getElementById("qa-ok").click();
+      if (Math.round(sumTot(fdDay(t).items).k) !== 836) throw new Error("quick add total wrong");
+      render(); document.querySelector('[data-mmenu="b"]').click(); document.getElementById("mm-n").value = "Porridge"; document.getElementById("mm-save").click();
+      if (fdLib().meals.length !== 1) throw new Error("meal not saved");
+      openFoodAdd("b"); if (!document.querySelector("[data-smadd]")) throw new Error("saved meal not offered"); closeSheet();
+      document.querySelector('[data-ride]').click(); if (!fdDay(t).items.some(i => i.m === "r" && i.q === 120)) throw new Error("ride fuel not logged");
+      const id = fdDay(t).items[0].id; delItem(id); if (fdDay(t).items.some(i => i.id === id)) throw new Error("not deleted");
+      openFoodQty(oats, "s1"); document.getElementById("fo-g").value = "30"; document.getElementById("fo-ok").click(); closeSheet();
+      openFoodTarget(); closeSheet(); openFoodScan("b"); closeSheet();
+      fdSel = isoAdd(t, -1); render(); fdSel = null; render();
+      localStorage.removeItem("rd_fd:" + t); localStorage.removeItem("rd_flib"); DATA.nutrition = keepN; window.toast = keepT; setTab("training"); }],
     // best efforts: switching duration redraws the tiles
     ["best-efforts", () => { setPage("training", "fitness"); if (!document.querySelector("#bestsec .be-t")) throw new Error("no best efforts");
       const b = [...document.querySelectorAll("#bestsec [data-bd]")].find(x => x.dataset.bd === "1200"); b.click();
