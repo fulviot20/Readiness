@@ -979,7 +979,7 @@ button.callink{width:100%;background:none;font:inherit;text-align:left;cursor:po
 .fo-mb b small{font:400 12px var(--ui);color:var(--faint)}
 .fo-mb em{display:block;height:5px;border-radius:9px;background:var(--surface2);overflow:hidden;margin-top:3px}
 .fo-mb em i{display:block;height:100%;border-radius:9px;transition:width .5s ease}
-.fo-quick{display:grid;grid-template-columns:1fr auto;gap:10px;margin:14px 0 6px}
+.fo-quick{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin:14px 0 6px}
 .fo-quick .btn{display:flex;align-items:center;justify-content:center;gap:7px;height:46px;font-size:15px}
 .fo-meal{background:var(--surface);border:1px solid rgba(255,255,255,.04);border-radius:18px;margin-top:10px;overflow:hidden}
 .fo-mh{display:flex;align-items:center;gap:4px;padding:4px 6px 4px 14px}
@@ -1048,3 +1048,20 @@ button.callink{width:100%;background:none;font:inherit;text-align:left;cursor:po
 .tabbar button{flex-basis:110px}
 .fo-ai{background:rgba(176,124,240,.08);border:1px dashed rgba(176,124,240,.4);border-radius:14px;padding:11px 14px;margin:10px 0}
 .fo-ai em{color:var(--pw)}
+
+/* dictate a meal */
+.dc-in{position:static;margin:4px 0 0;padding:0;background:none;border:0}
+.dc-said{font-style:italic;margin-top:-4px}
+.dc-it{display:grid;grid-template-columns:1fr auto 52px 30px;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:9px 0}
+.dc-it>div{min-width:0}.dc-it b{display:block;font-size:14.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc-it b i{font-style:normal;color:var(--amber)}
+.dc-it span{font-size:12px;color:var(--faint)}
+.dc-g{display:flex;align-items:center;gap:4px}.dc-g small{font-size:12px;color:var(--muted)}
+.dc-g input{width:64px;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:7px 8px;font:inherit;font-size:16px;text-align:right}
+.dc-it em{font:500 17px var(--cond);font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.dc-it .fo-x{width:30px}
+.dc-tot{background:var(--surface2);border-radius:14px;padding:12px 14px;margin:14px 0 8px}
+.dc-tot b{font:400 30px/1 var(--cond)}.dc-tot span{font-size:12px;color:var(--muted);margin-left:4px}
+.dc-tot small{display:block;font-size:12.5px;color:var(--muted);margin-top:5px}
+.dc-keep{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin:12px 0 2px;cursor:pointer}
+.dc-keep input{margin-top:2px;accent-color:var(--glacier)}

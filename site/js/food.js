@@ -4,7 +4,7 @@
 // minus a deficit that follows the weight trend and is kept small on hard days; protein 1.75 g/kg, fat at the
 // minimum, carbohydrate the rest (ride fuel included). This page only logs what you eat, as fast as possible:
 // your saved meals and recent foods in one tap, a big generic list for unbranded food, Open Food Facts by name or
-// barcode for packaged food, the AI for anything else (saved in your foods), and quick kcal when nothing fits. Swipe an entry left to delete it.
+// barcode for packaged food, the AI for anything else (saved in your foods), a whole meal said aloud ("Say it"), and quick kcal when nothing fits. Swipe an entry left to delete it.
 //
 // Storage: one value per day (rd_fd:YYYY-MM-DD: items and the target of that day) and a library (rd_flib: your
 // foods, saved meals, recents), both synced between devices and read by the server for the calendar event.
@@ -166,7 +166,7 @@ function renderFood(){
       <button class="chev" id="fo-next" aria-label="Next day" ${isT?"disabled":""}>${chev("M9 18l6-6-6-6")}</button></div>
     <span class="tb">${ASK}<button class="gear" id="gear" aria-label="Settings">${GEAR}</button></span></div>
   ${foodHead(d,day,T)}
-  <div class="fo-quick"><button class="btn" id="fo-add">+ Add food</button><button class="btn quiet" id="fo-scan" aria-label="Scan a barcode">${SCAN_IC}<span>Scan</span></button></div>
+  <div class="fo-quick"><button class="btn" id="fo-dict">${MIC_IC}<span>Say it</span></button><button class="btn quiet" id="fo-add">+ Add food</button><button class="btn quiet" id="fo-scan" aria-label="Scan a barcode">${SCAN_IC}<span>Scan</span></button></div>
   ${MEALS.map(([m,n])=>mealCard(d,day,m,n)).join("")}
   ${weightRow()}
   ${weekStrip(d)}
@@ -175,6 +175,7 @@ function renderFood(){
   $("fo-prev").onclick=()=>{fdSel=isoAdd(d,-1);buzz(4);render();animIn("swr");};
   $("fo-next").onclick=()=>{if(isT) return;fdSel=isoAdd(d,1);if(fdSel>=todayISO()) fdSel=null;buzz(4);render();animIn("swl");};
   $("fo-add").onclick=()=>openFoodAdd(isT?foodGuessMeal():"b");
+  $("fo-dict").onclick=()=>openDictate(isT?foodGuessMeal():"b");
   $("fo-scan").onclick=()=>openFoodScan(isT?foodGuessMeal():"b");
   $("fo-tgt").onclick=openFoodTarget;
   $("fo-weight").onclick=()=>openAth("weight");
@@ -220,7 +221,7 @@ function openFoodAdd(meal,keepQ){
     <div class="fo-ms scroll-x">${segs}</div>
     <div class="fo-sr"><input id="fo-q" type="search" placeholder="Search: caco, piadina, yogurt greco…" autocomplete="off" enterkeyhint="search" value="${esc(keepQ||"")}">
       <button class="btn quiet" id="fo-sc" aria-label="Scan a barcode">${SCAN_IC}</button></div>
-    <div class="fo-tools"><button id="fo-qa">Quick kcal</button><button id="fo-nf">New food</button>${ADDED?`<button id="fo-done" class="on">Done · ${ADDED} added</button>`:""}</div>
+    <div class="fo-tools"><button id="fo-dc">Say it</button><button id="fo-qa">Quick kcal</button><button id="fo-nf">New food</button>${ADDED?`<button id="fo-done" class="on">Done · ${ADDED} added</button>`:""}</div>
     <div id="fo-res"></div>`);
   const draw=async()=>{
     const q=$("fo-q").value.trim(),box=$("fo-res");
@@ -254,6 +255,7 @@ function openFoodAdd(meal,keepQ){
   document.querySelectorAll("[data-am]").forEach(b=>b.onclick=()=>{buzz(4);openFoodAdd(b.dataset.am,$("fo-q").value);});
   $("fo-sc").onclick=()=>openFoodScan(meal);
   $("fo-qa").onclick=()=>openQuick(meal);
+  $("fo-dc").onclick=()=>openDictate(meal);
   $("fo-nf").onclick=()=>openFoodNew(meal,{n:$("fo-q").value.trim()});
   const dn=$("fo-done");if(dn) dn.onclick=()=>{ADDED=0;closeSheet();};
   draw();
@@ -417,4 +419,105 @@ function openFoodTarget(){
     <div class="kv"><span>Carbs</span><b>${N.carbs} g · ${N.carbs_gkg} g/kg</b>${N.bike_carbs?`<span>of which on the bike</span><b>${N.bike_carbs} g</b>`:""}<span>Protein (1.75 g/kg)</span><b>${N.protein} g</b><span>Fat (minimum for hormones)</span><b>${N.fat} g</b></div>
     ${(N.notes||[]).length?`<ul class="fo-notes">${N.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:""}
     <p class="sh-desc">Garmin's calorie numbers can run high. After 3–4 weeks of logging, what you ate and how the weight moved tell your real burn: that check is the next step.</p>`);
+}
+
+/* ---------- dictate a meal: say it in your own words, the AI splits it into foods and grams, the app counts */
+// The AI only does what it is good at: understanding "pasta e piselli classica, 120 g di pasta" and turning it into
+// ingredients with realistic home grams. The kcal come from the generic list (CREA/USDA) or your own foods whenever
+// the AI can point to one, so the same dish always gives the same numbers; only foods outside the list keep the AI's
+// estimate (marked ~). Saying the name of one of your saved meals ("colazione classica") brings it back as it is.
+const MIC_IC=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>`;
+function openDictate(meal,pre){
+  if(!aiKey()) return aiNeeded("Dictating a meal");
+  openSheet(`<div class="sh-top"><h2>Say what you ate</h2>${X}</div>
+    <p class="sh-desc">Your words, grams only if you know them: “a pranzo pasta e piselli classica, 120 g di pasta”, “colazione classica”, “una mela e due cracker”.</p>
+    <div class="as-in dc-in"><textarea id="dc-t" rows="2" placeholder="Listening…">${esc(pre||"")}</textarea>
+      <button class="as-b" id="dc-mic" aria-label="Speak">${MIC_IC}</button></div>
+    <div class="savebar" style="margin-top:14px"><span class="st" id="dc-st"></span><button class="btn" id="dc-go">Count it</button></div>`);
+  const ta=$("dc-t"),mic=$("dc-mic");let quiet=null,busy=false;
+  const grow=()=>{ta.style.height="auto";ta.style.height=Math.min(innerHeight*.4,ta.scrollHeight)+"px";};
+  // you stop talking for a moment → it counts by itself (tap the mic to keep editing instead)
+  const D=dictation(ta,()=>{grow();clearTimeout(quiet);quiet=setTimeout(()=>{if(D&&D.on&&ta.value.trim()) go();},2600);},
+    on=>{mic.classList.toggle("on",on);ta.placeholder=on?"Listening… pause and it counts":"Type or tap the mic";});
+  const go=async()=>{
+    clearTimeout(quiet);if(D) D.stop();const text=ta.value.trim();if(!text||busy) return;
+    busy=true;$("dc-go").disabled=true;
+    const t0=Date.now(),tick=setInterval(()=>{const s=$("dc-st");if(s) s.textContent=`Working it out… ${Math.round((Date.now()-t0)/1000)} s`;},500);
+    try{const r=await dictateParse(text,meal);clearInterval(tick);openDictReview(r,text);}
+    catch(e){clearInterval(tick);busy=false;const s=$("dc-st");if(s){s.textContent=e.message;$("dc-go").disabled=false;}}
+  };
+  $("dc-go").onclick=go;
+  ta.oninput=()=>{grow();clearTimeout(quiet);};
+  ta.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();go();}};
+  if(D){mic.onclick=()=>{clearTimeout(quiet);D.toggle();};const old=camStop;camStop=()=>{clearTimeout(quiet);D.stop();camStop=old;};
+    if(!pre) D.start(); else setTimeout(()=>ta.focus({preventScroll:true}),300);}
+  else{mic.remove();ta.placeholder="Type, or use the keyboard's mic";setTimeout(()=>ta.focus({preventScroll:true}),300);}
+  grow();
+}
+async function dictateParse(text,meal){
+  const L=fdLib(),mine=L.foods.filter(f=>f.src==="my").slice(-80);
+  const names=[...mine.map(f=>f.n),...GEN.map(f=>f.n)];
+  const saved=L.meals.map(s=>`${s.id}=${s.name} (${s.items.map(i=>i.n).join(", ").slice(0,80)})`).join("; ");
+  const now=new Date(),hm=`${now.getHours()}:${String(now.getMinutes()).padStart(2,"0")}`;
+  const {json:j}=await aiCall([{role:"user",parts:[{text:`An Italian athlete tells what he ate, in Italian, dictated by voice (expect no punctuation and small recognition slips). Turn it into foods with grams.
+Text: "${text}"
+Time now ${hm}; the meal open in the app: ${meal}. Meal codes: b breakfast, s1 morning snack, l lunch, s2 afternoon snack, r ride fuel (on the bike), d dinner, s3 evening snack. Use the meal he names, else the open one.
+Rules:
+- Split a dish into its ingredients as made at home in Italy (pasta e piselli: pasta, piselli, olio, cipolla, passata/pomodoro…). "Classica/normale" = the usual home recipe.
+- Grams he says are kept exactly. Pasta, rice, cereals: his grams are dry weight unless he says cooked. Missing quantities: typical Italian home portions; canteen portions if he says mensa; restaurant portions if ristorante/pizzeria/trattoria. Count words: "due fette", "un panino", "una mela".
+- Cooking/dressing oil: realistic home amount (about 10 g per portion of pasta or vegetables, 5 g for a small side) unless he says more or less.
+- For every food pick the exact name from LIST when one really is the same food (raw/cooked state must match the grams you give); otherwise leave "ref" empty. Always give values per 100 g as well.
+- If he names one of his SAVED meals, return it as one item {"saved":"id","x":1} (x = how many, e.g. 1.5 for a bigger one), not its ingredients.
+LIST: ${names.join("; ")}
+SAVED: ${saved||"none"}
+JSON only: {"meal":"l","dish":"short Italian name of what he ate, e.g. Pasta e piselli","items":[{"ref":"","name":"short Italian name","g":0,"kcal":0,"carbs":0,"protein":0,"fat":0}],"note":"one short English line if you had to guess something important, else empty"}`}]}],30000);
+  const m=MEAL_NAME[j.meal]?j.meal:meal,items=[];
+  const byName=new Map([...GEN,...mine].map(f=>[fnorm(f.n),f]));
+  for(const x of j.items||[]){
+    if(x.saved){const s=L.meals.find(z=>z.id===x.saved);if(!s) continue;const k=+x.x>0&&+x.x<=5?+x.x:1;
+      for(const it of s.items) items.push({...it,q:it.q?f1(it.q*k):0,abs:it.abs?{k:it.abs.k*k,c:it.abs.c*k,p:it.abs.p*k,f:it.abs.f*k}:undefined,from:s.name});continue;}
+    const g=+x.g;if(!(g>0&&g<3000)) continue;
+    const f=x.ref&&byName.get(fnorm(x.ref));
+    if(f){items.push({n:f.n,b:f.b||"",q:f1(g),k:f.k,c:f.c,p:f.p,f:f.f,src:f.src,key:f.key,code:f.code||"",por:f.por||[]});continue;}
+    const k=+x.kcal;if(!x.name||!(k>=0&&k<=900)) continue;
+    items.push({n:String(x.name).slice(0,60),b:"AI estimate",q:f1(g),k:f1(k),c:f1(x.carbs),p:f1(x.protein),f:f1(x.fat),src:"ai",key:"ai:"+fnorm(x.name)});
+  }
+  if(!items.length) throw new Error("Couldn't make out any food: try saying it again");
+  return {meal:m,dish:String(j.dish||"").slice(0,50),note:String(j.note||"").slice(0,140),items};
+}
+function openDictReview(r,text){
+  const d=fdDate(),its=r.items.map(x=>({...x}));let m=r.meal;
+  const L=fdLib(),known=L.meals.some(s=>fnorm(s.name)===fnorm(r.dish));
+  const fromSaved=its.length&&its.every(i=>i.from);
+  openSheet(`<div class="sh-top"><h2>${esc(r.dish||"What you ate")}</h2>${X}</div>
+    <p class="sh-desc dc-said">“${esc(text)}”</p>
+    <div class="fo-ms scroll-x">${MEALS.map(([k,n])=>`<button data-dm="${k}" class="${k===m?"on":""}">${n.replace(" snack","")}</button>`).join("")}</div>
+    <div id="dc-list"></div>
+    <div class="dc-tot" id="dc-tot"></div>
+    ${r.note?`<p class="fo-note">${esc(r.note)}</p>`:""}
+    ${r.dish&&!fromSaved?`<label class="dc-keep"><input type="checkbox" id="dc-keep"${known?" checked":""}> Remember as “${esc(r.dish)}”: next time just say the name</label>`:""}
+    <div class="savebar" style="margin-top:14px"><button class="btn quiet" id="dc-edit">Edit</button><button class="btn" id="dc-ok">Add</button></div>`);
+  const draw=()=>{
+    $("dc-list").innerHTML=its.map((it,i)=>{const t=itTot(it);return `<div class="dc-it"><div><b>${esc(it.n)}${it.src==="ai"?` <i title="AI estimate">~</i>`:""}</b>
+      <span>${it.from?esc(it.from):it.src==="ai"?"AI estimate":it.src==="my"?"your food":"typical values"}</span></div>
+      ${it.abs?`<span class="dc-g">—</span>`:`<label class="dc-g"><input type="number" inputmode="decimal" min="0" step="any" data-dg="${i}" value="${f1(it.q)}"><small>g</small></label>`}
+      <em>${nf(t.k)}</em><button class="fo-x" data-dx="${i}" aria-label="Remove">×</button></div>`;}).join("")||`<p class="sh-desc">Nothing left: tap Edit to say it again.</p>`;
+    tot();
+    document.querySelectorAll("[data-dg]").forEach(inp=>inp.oninput=()=>{const it=its[+inp.dataset.dg];it.q=+String(inp.value).replace(",",".")||0;
+      inp.closest(".dc-it").querySelector("em").textContent=nf(itTot(it).k);tot();});
+    document.querySelectorAll("[data-dx]").forEach(b=>b.onclick=()=>{its.splice(+b.dataset.dx,1);buzz(4);draw();});
+  };
+  const tot=()=>{const T=sumTot(its);$("dc-tot").innerHTML=`<b>${nf(T.k)}</b><span>kcal</span><small>C ${r0(T.c)} · P ${r0(T.p)} · F ${r0(T.f)} g</small>`;$("dc-ok").textContent=its.length?`Add ${its.length} to ${MEAL_NAME[m].toLowerCase()}`:"Add";};
+  document.querySelectorAll("[data-dm]").forEach(b=>b.onclick=()=>{m=b.dataset.dm;buzz(4);document.querySelectorAll("[data-dm]").forEach(x=>x.classList.toggle("on",x===b));tot();});
+  $("dc-edit").onclick=()=>openDictate(m,text);
+  $("dc-ok").onclick=()=>{
+    const list=its.filter(i=>i.abs||i.q>0).map(({from,...i})=>i);if(!list.length) return toast("Nothing to add");
+    addItems(d,m,list);
+    for(const i of list) if(i.key&&!i.abs) remember({key:i.key,n:i.n,b:i.b,k:i.k,c:i.c,p:i.p,f:i.f,por:i.por||[],src:i.src,code:i.code});
+    const keep=$("dc-keep");
+    if(keep&&keep.checked&&r.dish){const L2=fdLib();L2.meals=L2.meals.filter(s=>fnorm(s.name)!==fnorm(r.dish));
+      L2.meals.unshift({id:fdId(),name:r.dish,m,items:list.map(({id,m:_m,...i})=>i)});fdSaveLib(L2);}
+    buzz(12);closeSheet();render();toast(`${nf(sumTot(list).k)} kcal added to ${MEAL_NAME[m].toLowerCase()}`);
+  };
+  draw();
 }
