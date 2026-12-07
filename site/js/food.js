@@ -454,9 +454,15 @@ function openDictate(meal,pre){
   else{mic.remove();ta.placeholder="Type, or use the keyboard's mic";setTimeout(()=>ta.focus({preventScroll:true}),300);}
   grow();
 }
+// ingredients of Italian home cooking that a dish brings in even when you don't name them
+const DICT_CORE=GEN.filter(f=>/^(olio extra|burro|parmigiano|grana|cipoll|aglio|passata|pomodori$|pasta di semola \(cruda|riso bianco \(crudo|pane comune|zucchero|latte (intero|parz)|uova|farina)/i.test(f.n)).map(f=>f.n);
 async function dictateParse(text,meal){
   const L=fdLib(),mine=L.foods.filter(f=>f.src==="my").slice(-80);
-  const names=[...mine.map(f=>f.n),...GEN.map(f=>f.n)];
+  // only the foods that could matter go to the AI: what the words point to, plus the basics of home cooking.
+  // A short request is answered in a few seconds; the whole list made it slow enough to time out.
+  const cand=new Set(DICT_CORE);
+  for(const w of fnorm(text).split(" ").filter(w=>w.length>=3)) for(const f of localSearch(w).slice(0,6)) cand.add(f.n);
+  const names=[...new Set([...mine.map(f=>f.n),...cand])].slice(0,160);
   const saved=L.meals.map(s=>`${s.id}=${s.name} (${s.items.map(i=>i.n).join(", ").slice(0,80)})`).join("; ");
   const now=new Date(),hm=`${now.getHours()}:${String(now.getMinutes()).padStart(2,"0")}`;
   const {json:j}=await aiCall([{role:"user",parts:[{text:`An Italian athlete tells what he ate, in Italian, dictated by voice (expect no punctuation and small recognition slips). Turn it into foods with grams.
@@ -464,13 +470,13 @@ Text: "${text}"
 Time now ${hm}; the meal open in the app: ${meal}. Meal codes: b breakfast, s1 morning snack, l lunch, s2 afternoon snack, r ride fuel (on the bike), d dinner, s3 evening snack. Use the meal he names, else the open one.
 Rules:
 - Split a dish into its ingredients as made at home in Italy (pasta e piselli: pasta, piselli, olio, cipolla, passata/pomodoro…). "Classica/normale" = the usual home recipe.
-- Grams he says are kept exactly. Pasta, rice, cereals: his grams are dry weight unless he says cooked. Missing quantities: typical Italian home portions; canteen portions if he says mensa; restaurant portions if ristorante/pizzeria/trattoria. Count words: "due fette", "un panino", "una mela".
+- Grams he says are kept exactly. Pasta, rice, cereals: his grams are dry weight unless he says cooked. Missing quantities: typical Italian home portions; canteen portions if he says mensa; restaurant portions if ristorante/pizzeria/trattoria. Count words: "due fette", "un panino", "una mela". "Abbondante" ≈ 1.3× a normal portion, "un po' / pochettino" ≈ half a portion, "filo d'olio" ≈ 5 g.
 - Cooking/dressing oil: realistic home amount (about 10 g per portion of pasta or vegetables, 5 g for a small side) unless he says more or less.
 - For every food pick the exact name from LIST when one really is the same food (raw/cooked state must match the grams you give); otherwise leave "ref" empty. Always give values per 100 g as well.
 - If he names one of his SAVED meals, return it as one item {"saved":"id","x":1} (x = how many, e.g. 1.5 for a bigger one), not its ingredients.
 LIST: ${names.join("; ")}
 SAVED: ${saved||"none"}
-JSON only: {"meal":"l","dish":"short Italian name of what he ate, e.g. Pasta e piselli","items":[{"ref":"","name":"short Italian name","g":0,"kcal":0,"carbs":0,"protein":0,"fat":0}],"note":"one short English line if you had to guess something important, else empty"}`}]}],30000);
+JSON only: {"meal":"l","dish":"short Italian name of what he ate, e.g. Pasta e piselli","items":[{"ref":"","name":"short Italian name","g":0,"kcal":0,"carbs":0,"protein":0,"fat":0}],"note":"one short English line if you had to guess something important, else empty"}`}]}],45000);
   const m=MEAL_NAME[j.meal]?j.meal:meal,items=[];
   const byName=new Map([...GEN,...mine].map(f=>[fnorm(f.n),f]));
   for(const x of j.items||[]){

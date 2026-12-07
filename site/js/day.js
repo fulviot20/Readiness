@@ -172,5 +172,5 @@ async function aiCall(contents,limitMs=35000,deep=false){
   }
   const quota=errs.length&&errs.every(e=>/ 429 /.test(e));
   const busy=errs.length&&errs.every(e=>/ 50[0-9] | 429 /.test(e));
-  throw new Error(quota?"Gemini's free limit is used up for now: try again in a while":busy?"Gemini is overloaded right now (it happens at peak times and passes quickly): try again in a minute":"The AI didn't answer. "+(errs[errs.length-1]||""));
+  throw new Error(quota?"Gemini's free limit is used up for now: try again in a while":busy?"Gemini is overloaded right now (it happens at peak times and passes quickly): try again in a minute":"The AI didn't answer: "+(errs.join(" · ")||"no model available"));
 }
