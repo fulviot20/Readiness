@@ -387,3 +387,13 @@ def test_hr_gaps_bridged_only_when_short():
     assert out[:4] == [60, 63, 67, 70]          # short hole filled
     assert out[4:9] == [None] * 5               # long hole (watch off) left empty
     assert dayflow._bridge([None, 60, None, 62], upto=2)[2] is None   # nothing after "now" to bridge to
+
+
+def test_to_score_compresses_top_end():
+    from engine import to_score
+    assert to_score(0) == 70
+    assert to_score(-1) == 58
+    assert 80 <= to_score(1) <= 83          # still "Super"
+    assert to_score(2) < 90                 # 90+ only for exceptional mornings
+    assert to_score(5) <= 100
+    assert to_score(1.5) > to_score(1)      # monotonic

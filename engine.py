@@ -401,7 +401,7 @@ def recovery_components(dates, days, i, sleep_sc, form_prev):
                       "hi": round(math.exp(m + 0.5 * sd), 1), "src": "readings" if r.get("hrv_night") else "garmin"}
 
     hr = night_hr(r)
-    priorr = [v for v in hist(night_hr, 30) if v]
+    priorr = [v for v in hist(night_hr, 60) if v]
     zr = None
     if hr and len(priorr) >= 10:
         m, sd = _ms(priorr, 1.0)
@@ -430,6 +430,18 @@ def recovery_components(dates, days, i, sleep_sc, form_prev):
         out["load"] = {"z": zl, "value": round(f), "ctl": round(form_prev["ctl"]), "atl": round(form_prev["atl"]),
                        "lo": -30, "hi": -10}
     return out
+
+
+def to_score(z):
+    """Recovery z (vs your own 180-day history) -> 1-100.
+
+    Linear below your usual (70 + 12 z), compressed above it with a tanh soft ceiling, so the top end is
+    reserved for truly exceptional mornings: z +1 -> ~81, +2 -> ~90, +3 -> ~95. A long stretch of good
+    days (rising HRV, low heart rate) reads as "Super" in the 80s instead of piling up in the 90s.
+    """
+    if z <= 0:
+        return clip(70 + 12 * z, 1, 100)
+    return clip(70 + 30 * math.tanh(12 * z / 30), 1, 100)
 
 
 WEIGHTS = {"hrv": 0.40, "rhr": 0.20, "sleep": 0.15, "load": 0.15, "resp": 0.10}

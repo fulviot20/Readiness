@@ -877,7 +877,7 @@ def build(wellness, activities, events, answers, today, streams=None, notes=None
     def legacy(d):
         if d not in rowmap or rowmap[d][1]["raw"] is None:
             return None
-        return round(clip(70 + 12 * (rowmap[d][1]["raw"] - mu) / sigma, 1, 100))
+        return round(engine.to_score((rowmap[d][1]["raw"] - mu) / sigma))
 
     # ---------------- new engine on Garmin data, over a continuous calendar
     first = min([r["date"] for r in rows] + sorted(gdays)[:1] + [today.isoformat()])
@@ -924,9 +924,9 @@ def build(wellness, activities, events, answers, today, streams=None, notes=None
         item["sleep_score"] = (e or {}).get("sleep") or (sleep_score(rows, j) if j is not None else None)
         item["strain"] = (e or {}).get("strain") or strain(sum(w.get("load") or 0 for w in done.get(d, [])), prev_ctl)
         if e and e["raw"] is not None:
-            comp, base, model = e["comp"], clip(70 + 12 * (e["raw"] - emu) / esig, 1, 100), "garmin"
+            comp, base, model = e["comp"], engine.to_score((e["raw"] - emu) / esig), "garmin"
         elif j is not None and r.get("raw") is not None:
-            comp, base, model = r["comp"], clip(70 + 12 * (r["raw"] - mu) / sigma, 1, 100), "intervals"
+            comp, base, model = r["comp"], engine.to_score((r["raw"] - mu) / sigma), "intervals"
         else:
             days.append(item)
             continue
